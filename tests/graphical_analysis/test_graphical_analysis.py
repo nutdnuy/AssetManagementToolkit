@@ -1,8 +1,13 @@
+import inspect
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from asset_management_toolkit.graphical_analysis import graphical_analysis
+from asset_management_toolkit.graphical_analysis.functions import (
+    _mds_metric_arguments,
+)
 
 
 def _clustered_returns() -> pd.DataFrame:
@@ -45,6 +50,16 @@ def test_graphical_analysis_returns_labelled_deterministic_outputs() -> None:
     pd.testing.assert_frame_equal(first.embedding, second.embedding)
     pd.testing.assert_series_equal(first.cluster_labels, second.cluster_labels)
     assert (first.edges["absolute_strength"] > 0.05).all()
+
+
+def test_graphical_analysis_mds_arguments_match_installed_sklearn() -> None:
+    manifold = pytest.importorskip("sklearn.manifold")
+
+    arguments = _mds_metric_arguments(manifold.MDS)
+
+    assert "euclidean" in arguments.values()
+    assert set(arguments) <= set(inspect.signature(manifold.MDS).parameters)
+    manifold.MDS(n_components=2, n_init=4, random_state=0, **arguments)
 
 
 def test_graphical_analysis_keeps_input_unchanged() -> None:
