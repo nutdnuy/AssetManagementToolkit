@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import inspect
+
 import numpy as np
 import pandas as pd
 
@@ -56,7 +58,7 @@ def graphical_analysis(
         n_components=2,
         random_state=seed,
         n_init=4,
-        dissimilarity="euclidean",
+        **_mds_metric_arguments(MDS),
     )
     coordinates = embedding_model.fit_transform(standardized.to_numpy().T)
     embedding = pd.DataFrame(
@@ -168,6 +170,23 @@ def _non_negative_integer(value: int, name: str) -> int:
     if int(value) < 0:
         raise ValueError(f"{name} must be non-negative")
     return int(value)
+
+
+def _mds_metric_arguments(mds_class: type) -> dict[str, str]:
+    """Select Euclidean metric MDS across scikit-learn releases.
+
+    scikit-learn 1.8 renamed ``MDS(dissimilarity=...)`` to ``MDS(metric=...)``
+    and removed the old keyword in 1.10. Before 1.8 ``metric`` was the boolean
+    metric/nonmetric switch now called ``metric_mds``, so the two keywords are
+    not interchangeable and the installed signature decides which one to pass.
+    That release also added ``init``, whose default moved from ``"random"`` to
+    ``"classical_mds"`` in 1.10; pinning it keeps the embedding identical to
+    the ``n_init`` random restarts this function has always used.
+    """
+    parameters = inspect.signature(mds_class).parameters
+    if "metric_mds" in parameters:
+        return {"metric": "euclidean", "init": "random"}
+    return {"dissimilarity": "euclidean"}
 
 
 def _sklearn_estimators():
